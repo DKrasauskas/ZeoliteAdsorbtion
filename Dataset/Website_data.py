@@ -13,6 +13,8 @@
 #    Accessible volume
 # ----------------------------------------------------------------------
 #  
+
+import os
 import requests
 import re
 import pandas as pd
@@ -20,6 +22,10 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+# ----------------- Folder managment ( todo: make more folders later ) ---------
+os.makedirs("cif_files", exist_ok=True)
+
+# ------- Initialize session ---------
 session = requests.Session()
 session.headers.update({
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
@@ -97,6 +103,25 @@ def grab_str(pattern, txt):
     m = re.search(pattern, txt, flags=re.DOTALL)
     return m.group(1).strip() if m else None
 
+def download_cif(structure_name, cif_url):
+    # download CIF file
+    filename = f"cif_files/{structure_name.replace("/", "_")}.cif"
+
+    try:
+        r = session.get(cif_url)
+
+        if r.status_code == 200:
+            with open(filename, "wb") as f:
+                f.write(r.content)
+            return filename
+        else:
+            print(f"Failed to download CIF for {structure_name}: {r.status_code}")
+            return None
+    
+    except Exception as e:
+        print(f"Error downloading {cif_url}: {e}")
+        return None
+
 def scrape_structure(link):
     full_url = urljoin("https://europe.iza-structure.org/IZA-SC/", link)
     r = session.get(full_url)
@@ -104,7 +129,25 @@ def scrape_structure(link):
     soup = BeautifulSoup(r.text, "lxml")
     txt = soup.get_text(" ", strip=True)
 
-    name = soup.find("h1").text.strip() if soup.find("h1") else link
+    header_div = soup.find("div", class_="Header2")
+    if header_div and header_div.b:
+        name = header_div.b.text.strip()
+    else:
+        name = link
+
+    # find the PHP link that downloads the CIF file
+    cif_link_tag = soup.find("a", href=re.compile(r"download_cif\.php", re.IGNORECASE))
+
+    if cif_link_tag:
+        cif_url = urljoin("https://europe.iza-structure.org/IZA-SC/", cif_link_tag["href"])
+    else:
+        cif_url = None
+
+    # download it
+    if cif_url is not None:
+        cif_path = download_cif(name, cif_url)
+    else: 
+        cif_path = None
 
     return {
         "structure": name,
@@ -122,7 +165,8 @@ def scrape_structure(link):
         "sphere_diffuse_a": grab(r"that can diffuse along.*?a:\s*([\d.]+)\s*Å", txt),
         "sphere_diffuse_b": grab(r"that can diffuse along.*?b:\s*([\d.]+)\s*Å", txt),
         "sphere_diffuse_c": grab(r"that can diffuse along.*?c:\s*([\d.]+)\s*Å", txt),
-        "accessible_volume": grab(r"Accessible\s*volume\s*:\s*([\d.]+)\s*%", txt)
+        "accessible_volume": grab(r"Accessible\s*volume\s*:\s*([\d.]+)\s*%", txt),
+        "cif_file": cif_path,
     }
 
 # Run threaded scraping
@@ -154,4 +198,4 @@ with open("zeolite_structures.txt", "w", encoding="utf-8") as file:
         file.write("\n---\n\n")
 
 # print("✅ Also saved combined zeolite_structures.txt")
-print( f"✅ {len(df)} datapoints aquired :) ")
+print( f"✅ {len(df)} datapoints acquired :) ")
