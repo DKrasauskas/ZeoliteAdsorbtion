@@ -32,16 +32,16 @@ session.headers.update({
     "Referer": "IZA-SC chemical search"
 })
 
-# -------- Framework search selections (unchanged) --------
-present_fw = ["Si", "Al"]
-absent_fw  = ["Mg", "P", "Zn"]
+# ----------------- YOUR SELECTIONS  -----------------
+present_fw = ["Si"]
+absent_fw  = ["Al", "P", "Ge","B","Mg","Zn","Ga","Co","Be"]
 fw_elements = ["Si","Al","P","Ge","B","Mg","Zn","Ga","Co","Be"]
 
 non_fw_elements = ["H", "Na", "K", "Rb", "Cs","Mg","Ca","OSDA"]
 present_non_fw = []
-absent_non_fw  = []
+absent_non_fw  = ["H", "Na", "K", "Rb", "Cs","Mg","Ca","OSDA"]
 
-ratio = "8-12"
+ratio = ""
 molecule = ""
 
 # Build search FORM payload
@@ -55,7 +55,7 @@ for el in non_fw_elements:
 form_data.update({
     "mol_op": "=",
     "molecule": molecule,
-    "Si_Al_op": "between",
+    "Si_Al_op": "gt",
     "Si_Al_ratio": ratio,
     "Order_by": "STC",
     "asc_desc": "ASC",

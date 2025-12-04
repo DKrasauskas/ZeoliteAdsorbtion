@@ -1,0 +1,72 @@
+from pymatgen.core import Structure
+from pymatgen.io.cif import CifParser
+from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
+import os
+
+cif_folder = "cif_files"
+cssr_folder = "cssr_files"
+
+os.makedirs(cssr_folder, exist_ok=True)
+
+def cif2cssr(cif_file, cssr_file):
+    parser = CifParser(cif_file)
+    structure = parser.parse_structures(primitive=False)
+    structure = structure[0]
+
+    sga = SpacegroupAnalyzer(structure)
+    expanded_structure = sga.get_symmetrized_structure()
+
+    a, b, c = expanded_structure.lattice.a, expanded_structure.lattice.b, expanded_structure.lattice.c
+    alpha, beta, gamma = expanded_structure.lattice.alpha, expanded_structure.lattice.beta, expanded_structure.lattice.gamma
+
+
+    cssr_lines = []
+    cssr_lines.append(f"{a:.3f} {b:.3f} {c:.3f}")
+    cssr_lines.append(f"{alpha:.1f} {beta:.1f} {gamma:.1f}  SPGR =  1 P 1         OPT = 1")
+    cssr_lines.append(f"{len(expanded_structure)}   0")
+    cssr_lines.append(f"0 {expanded_structure.formula}       : {expanded_structure.composition}")
+
+
+    # Separate the Oxygen and non-Oxygen atoms
+    o_sites = []
+    si_sites = []
+    other_sites = [] # should be blank
+
+    for site in expanded_structure.sites:
+        if site.specie.symbol == 'O':
+            o_sites.append(site)
+        elif site.specie.symbol == "Si":
+            si_sites.append(site)
+        else:
+            other_sites.append(site)
+
+    # Write Oxygen atoms first
+    for i, site in enumerate(o_sites, start=1):
+        x, y, z = site.frac_coords
+        element = site.specie.symbol
+        cssr_lines.append(f"{i} {element}  {x:.6f}  {y:.6f}  {z:.6f}  0 0 0 0 0 0 0 0 0.00")
+
+    # Then write Si
+    for i, site in enumerate(si_sites, start=len(o_sites) + 1):
+        x, y, z = site.frac_coords
+        element = site.specie.symbol
+        cssr_lines.append(f"{i} {element}  {x:.6f}  {y:.6f}  {z:.6f}  0 0 0 0 0 0 0 0 0.00")
+    
+    # then other atoms
+    for i, site in enumerate(other_sites, start=len(o_sites)+len(si_sites)+1):
+        x, y, z = site.frac_coords
+        element = site.specie.symbol
+        cssr_lines.append(f"{i} {element}  {x:.6f}  {y:.6f}  {z:.6f}  0 0 0 0 0 0 0 0 0.00")
+
+    with open(cssr_file, "w") as f:
+        f.write("\n".join(cssr_lines))
+
+
+for filename in os.listdir(cif_folder):
+    if filename.lower().endswith(".cif"):
+        cif_file = os.path.join(cif_folder, filename)
+        cssr_file = os.path.join(cssr_folder, filename.replace(".cif", ".cssr"))
+
+        print(f"Converting {filename} → {os.path.basename(cssr_file)}")
+        cif2cssr(cif_file, cssr_file)
+
