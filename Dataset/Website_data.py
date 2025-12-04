@@ -23,6 +23,9 @@ from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Folder management
+abspath = os.path.abspath(__file__)
+dname = os.path.dirname(abspath)
+os.chdir(dname)
 os.makedirs("cif_files", exist_ok=True)
 
 # Initialize HTTP session

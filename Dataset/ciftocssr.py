@@ -6,6 +6,9 @@ import os
 cif_folder = "cif_files"
 cssr_folder = "cssr_files"
 
+abspath = os.path.abspath(__file__)
+dname = os.path.dirname(abspath)
+os.chdir(dname)
 os.makedirs(cssr_folder, exist_ok=True)
 
 def cif2cssr(cif_file, cssr_file):
