@@ -1,6 +1,6 @@
 from pymatgen.core import Structure
-from pymatgen.io.cif import CifParser
-from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
+from pymatgen.io.cif import CifParser, CifWriter
+import numpy as np
 import os
 
 cif_folder = "cif_files"
@@ -13,8 +13,18 @@ def cif2cssr(cif_file, cssr_file):
     structure = parser.parse_structures(primitive=False)
     structure = structure[0]
 
-    sga = SpacegroupAnalyzer(structure)
-    expanded_structure = sga.get_symmetrized_structure()
+    print(f"  Loaded: {len(structure)} atoms")
+
+    # Convert to P1 (remove all symmetry) 
+    # This creates a "P 1" structure with all atoms explicitly listed
+    structure_p1 = Structure(
+        lattice=structure.lattice,
+        species=[site.specie for site in structure.sites],
+        coords=[site.frac_coords for site in structure.sites],
+        coords_are_cartesian=False
+    )
+
+    expanded_structure = structure_p1
 
     a, b, c = expanded_structure.lattice.a, expanded_structure.lattice.b, expanded_structure.lattice.c
     alpha, beta, gamma = expanded_structure.lattice.alpha, expanded_structure.lattice.beta, expanded_structure.lattice.gamma
@@ -61,6 +71,14 @@ def cif2cssr(cif_file, cssr_file):
     with open(cssr_file, "w") as f:
         f.write("\n".join(cssr_lines))
 
+        
+    # OPTIONAL: Also write a P1 CIF for comparison/backup
+    # This CIF will have the same atom count as the CSSR
+    p1_cif_file = cssr_file.replace(".cssr", "_p1.cif")
+    writer = CifWriter(structure_p1, symprec=None)  # symprec=None keeps it as P1
+    writer.write_file(p1_cif_file)
+    print(f"  Also created: {os.path.basename(p1_cif_file)} (for verification)")
+
 
 for filename in os.listdir(cif_folder):
     if filename.lower().endswith(".cif"):
@@ -68,5 +86,9 @@ for filename in os.listdir(cif_folder):
         cssr_file = os.path.join(cssr_folder, filename.replace(".cif", ".cssr"))
 
         print(f"Converting {filename} → {os.path.basename(cssr_file)}")
-        cif2cssr(cif_file, cssr_file)
+        try:
+            cif2cssr(cif_file, cssr_file)
+            print(f"  ✓ Success")
+        except Exception as e:
+            print(f"  ✗ Failed: {e}")
 
