@@ -1,6 +1,6 @@
 from pymatgen.core import Structure
-from pymatgen.io.cif import CifParser
-from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
+from pymatgen.io.cif import CifParser, CifWriter
+import numpy as np
 import os
 
 cif_folder = "cif_files"
@@ -16,18 +16,26 @@ def cif2cssr(cif_file, cssr_file):
     structure = parser.parse_structures(primitive=False)
     structure = structure[0]
 
-    sga = SpacegroupAnalyzer(structure)
-    expanded_structure = sga.get_symmetrized_structure()
+    print(f"  Loaded: {len(structure)} atoms")
 
-    a, b, c = expanded_structure.lattice.a, expanded_structure.lattice.b, expanded_structure.lattice.c
-    alpha, beta, gamma = expanded_structure.lattice.alpha, expanded_structure.lattice.beta, expanded_structure.lattice.gamma
+    # # Convert to P1 explicit/redundant (remove all symmetry) 
+    # # This creates a "P 1" structure with all atoms explicitly listed
+    # structure_p1 = Structure(
+    #     lattice=structure.lattice,
+    #     species=[site.specie for site in structure.sites],
+    #     coords=[site.frac_coords for site in structure.sites],
+    #     coords_are_cartesian=False
+    # )
+
+    a, b, c = structure.lattice.a, structure.lattice.b, structure.lattice.c
+    alpha, beta, gamma = structure.lattice.alpha, structure.lattice.beta, structure.lattice.gamma
 
 
     cssr_lines = []
     cssr_lines.append(f"{a:.3f} {b:.3f} {c:.3f}")
     cssr_lines.append(f"{alpha:.1f} {beta:.1f} {gamma:.1f}  SPGR =  1 P 1         OPT = 1")
-    cssr_lines.append(f"{len(expanded_structure)}   0")
-    cssr_lines.append(f"0 {expanded_structure.formula}       : {expanded_structure.composition}")
+    cssr_lines.append(f"{len(structure)}   0")
+    cssr_lines.append(f"0 {structure.formula}       : {structure.composition}")
 
 
     # Separate the Oxygen and non-Oxygen atoms
@@ -35,7 +43,7 @@ def cif2cssr(cif_file, cssr_file):
     si_sites = []
     other_sites = [] # should be blank
 
-    for site in expanded_structure.sites:
+    for site in structure.sites:
         if site.specie.symbol == 'O':
             o_sites.append(site)
         elif site.specie.symbol == "Si":
@@ -63,7 +71,18 @@ def cif2cssr(cif_file, cssr_file):
 
     with open(cssr_file, "w") as f:
         f.write("\n".join(cssr_lines))
+        
+    # # Also write a P1 CIF for comparison/backup
+    # # This CIF will have the same atom count as the CSSR
+    # # We need to merge sites that are too close (< 0.01 Angstrom) to avoid occupancy issues
+    # # Remove any duplicate sites that might cause occupancy > 1
+    # # structure_cleaned = structure_p1.copy()
+    # structure_cleaned.merge_sites(mode="delete", tol=0.01)
 
+    # p1_cif_file = cssr_file.replace(".cssr", "_p1.cif")
+    # writer = CifWriter(structure_cleaned, symprec=None)
+    # writer.write_file(p1_cif_file)
+    # print(f"  Also created: {os.path.basename(p1_cif_file)} ({len(structure_cleaned)} atoms)")
 
 for filename in os.listdir(cif_folder):
     if filename.lower().endswith(".cif"):
@@ -71,5 +90,9 @@ for filename in os.listdir(cif_folder):
         cssr_file = os.path.join(cssr_folder, filename.replace(".cif", ".cssr"))
 
         print(f"Converting {filename} → {os.path.basename(cssr_file)}")
-        cif2cssr(cif_file, cssr_file)
+        try:
+            cif2cssr(cif_file, cssr_file)
+            print(f"  ✓ Success")
+        except Exception as e:
+            print(f"  ✗ Failed: {e}")
 
