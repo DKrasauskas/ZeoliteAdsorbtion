@@ -4,6 +4,10 @@ import re
 INPUT_DIR = "cif_files"
 OUTPUT_DIR = "cif_fixed"
 
+thisfile = os.path.realpath(__file__)
+directoryplace = os.path.dirname(thisfile)
+os.chdir(directoryplace)
+
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 def fix_symmetry_lines(lines):

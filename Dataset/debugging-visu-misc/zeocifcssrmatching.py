@@ -9,6 +9,10 @@ CIF_FOLDER = "cif_files"
 CSSR_FOLDER = "cssr_files"
 OUTPUT_CSV = "density_comparison.csv"
 
+thisfile = os.path.realpath(__file__)
+directoryplace = os.path.join(os.path.dirname(thisfile), "..")
+os.chdir(directoryplace)
+
 
 def run_zeopp_and_read_sa(file_path):
     """

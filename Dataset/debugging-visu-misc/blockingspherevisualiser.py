@@ -1,12 +1,21 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
+import os
 
+thisfile = os.path.realpath(__file__)
+directoryplace = os.path.join(os.path.dirname(thisfile), "..")
+os.chdir(directoryplace)
+
+
+framework = "MOR"
+
+cssr_file = os.path.join("cssr_files", framework + ".cssr")
+block_file = os.path.join("cssr_files", framework + ".block")
 
 # ===============================
 # 1. Define CSSR cell parameters
 # ===============================
-cssr_file = "cssr_files/DDR.cssr"
 
 counter = 0
 with open(cssr_file) as f:
@@ -59,7 +68,8 @@ def load_spheres(filename):
 
             # Convert fractional → Cartesian
             cart = xf * Ax + yf * Bx + zf * Cx
-            spheres.append((cart[0], cart[1], cart[2], r))
+            # I think this r is actually the diameter so i'm halving it here.
+            spheres.append((cart[0], cart[1], cart[2], r/2))
 
     return spheres
 
@@ -105,15 +115,23 @@ def plot_spheres(spheres):
         ys = [corners[i][1], corners[j][1]]
         zs = [corners[i][2], corners[j][2]]
         ax.plot(xs, ys, zs, color='black', linewidth=1)
+    max_x = np.linalg.norm(Ax)
+    max_y = np.linalg.norm(Bx)
+    max_z = np.linalg.norm(Cx)
+
+    max_range = max(max_x, max_y, max_z)
+    ax.set_box_aspect([max_x/max_range, max_y/max_range, max_z/max_range])
+    ax.set_xlim([0, max_x])
+    ax.set_ylim([0, max_y])
+    ax.set_zlim([0, max_z])
 
     ax.set_xlabel("X (Å)")
     ax.set_ylabel("Y (Å)")
     ax.set_zlabel("Z (Å)")
 
-    ax.set_box_aspect([1,1,1])
     plt.tight_layout()
     plt.show()
 
 
-spheres = load_spheres("cssr_files/DDR.block")
+spheres = load_spheres(block_file)
 plot_spheres(spheres)
