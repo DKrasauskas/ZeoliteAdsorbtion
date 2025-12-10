@@ -68,8 +68,7 @@ def load_spheres(filename):
 
             # Convert fractional → Cartesian
             cart = xf * Ax + yf * Bx + zf * Cx
-            # I think this r is actually the diameter so i'm halving it here.
-            spheres.append((cart[0], cart[1], cart[2], r/2))
+            spheres.append((cart[0], cart[1], cart[2], r))
 
     return spheres
 
