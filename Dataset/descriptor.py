@@ -2,7 +2,7 @@ import os
 import subprocess
 import re
 
-def areaanddensity(probe_radius, cssr_file):
+def areaanddensity(probe_radius, cssr_file, keepfile=False):
     global networkloc
     # Accessible Surface Area (m2 per gram)
     subprocess.run([networkloc, "-ha", "-sa", probe_radius, probe_radius, "2000", cssr_file], capture_output=True)
@@ -26,9 +26,14 @@ def areaanddensity(probe_radius, cssr_file):
     density = float(match.group(1)) if match else None
     print("Density(g/cm^3):", density)
 
+    if keepfile:
+        pass
+    else: 
+        os.remove(safile)
+
     return (asa, vsa, density)
 
-def voidfraction(cssr_file):
+def voidfraction(cssr_file, keepfile=False):
     global networkloc
     # Void Fraction (Geometric)
     subprocess.run([networkloc, "-ha", "-vol", "0", "0", "50000", cssr_file], capture_output=True)
@@ -43,9 +48,14 @@ def voidfraction(cssr_file):
 
     # Void Fraction (Helium)
 
+    if keepfile:
+        pass
+    else: 
+        os.remove(vffile)
+        
     return vf
 
-def poav(probe_radius, cssr_file):
+def poav(probe_radius, cssr_file, keepfile=False):
     global networkloc
     # Accessible Volume (Probe-occupiable volume) (fraction)
     subprocess.run([networkloc, "-ha", "-volpo", probe_radius, probe_radius, "50000", cssr_file], capture_output=True)
@@ -58,9 +68,14 @@ def poav(probe_radius, cssr_file):
     av = float(match.group(1)) if match else None
     print("Accessible volume (PO) fraction:", av)
 
+    if keepfile:
+        pass
+    else: 
+        os.remove(volfile)
+
     return av
 
-def diameters(cssr_file):
+def diameters(cssr_file, keepfile=False):
     global networkloc
     # Largest Included Sphere (Largest Cavity diameter)
     subprocess.run([networkloc, "-ha", "-res", cssr_file], capture_output=True)
@@ -81,13 +96,18 @@ def diameters(cssr_file):
     diondf = float(match[2]) if match else None
     print("Largest Included Sphere along free sphere path(A):", diondf)
 
+    if keepfile:
+        pass
+    else: 
+        os.remove(res)
+
     return (di, df, diondf)
 
 
 # Pore limiting diameter (smallest diameter)
 # Zeo++ doesn't support this, so if we want it we have to use something else
 
-def psd(probe_radius, cssr_file):
+def psd(probe_radius, cssr_file, keepfile=False):
     global networkloc
     # Dominant pore size
     subprocess.run([networkloc, "-ha", "-psd", probe_radius, probe_radius, "50000", cssr_file], capture_output=True)
@@ -125,6 +145,11 @@ def psd(probe_radius, cssr_file):
     # print(size)
     # print(freq)
 
+    if keepfile:
+        pass
+    else: 
+        os.remove(psd)
+
     return (dps, pssd)
 
 def main():
@@ -134,17 +159,37 @@ def main():
 
     global networkloc 
     networkloc = "zeo++/zeo++-0.3/network"
-    framework = "MOR"
-    cssr_file="cssr_files/" + framework + ".cssr"
-
+    cssr_folder = "cssr_files"
+    desc_folder = "desc_files"
+    os.makedirs(desc_folder, exist_ok=True)
     #https://pubs.acs.org/doi/pdf/10.1021/acs.langmuir.7b01682 1.32 A for helium radius
     probe_radius = "1.2"
+    
+    for filename in os.listdir(cssr_folder):
+        if filename.lower().endswith(".cssr"):
+            cssr_file = os.path.join(cssr_folder, filename)
+            framework = filename.replace(".cssr", "")
+            print("Making descriptor file for", framework)
 
-    areaanddensity(probe_radius, cssr_file)
-    voidfraction(cssr_file)
-    poav(probe_radius, cssr_file)
-    diameters(cssr_file)
-    psd(probe_radius, cssr_file)
+            descriptors = []
+            aend = areaanddensity(probe_radius, cssr_file)
+            for i in aend:
+               descriptors.append(str(i)) 
+            vf = voidfraction(cssr_file)
+            descriptors.append(str(vf))
+            av = poav(probe_radius, cssr_file)
+            descriptors.append(str(av))
+            dias = diameters(cssr_file)
+            for i in dias:
+                descriptors.append(str(i))
+            avgnstd = psd(probe_radius, cssr_file)
+            for i in avgnstd:
+                descriptors.append(str(i))
+
+            desc_file =  os.path.join(desc_folder, framework + "_desc.txt") 
+            with open(desc_file, "w") as f:
+                f.write("\n".join(descriptors))
+
 
 
 if __name__ == "__main__":
