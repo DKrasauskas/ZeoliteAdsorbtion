@@ -2,11 +2,14 @@ import os
 import subprocess
 import re
 import json
+import copy
+import shutil
+
 
 # Run zeo++ and create .block file
 def blockpockets(probe_radius, cssr_file, keepfile=False):
     global networkloc
-    # Accessible Surface Area (m2 per gram)
+    # blockpockets
     subprocess.run([networkloc, "-ha", "-block", probe_radius, "2000", cssr_file], capture_output=True)
     blockfile = os.path.splitext(cssr_file)[0] + ".block"
 
@@ -28,84 +31,181 @@ def blockpockets(probe_radius, cssr_file, keepfile=False):
     return blocks
 
 # write entire sim file with framework name and block pockets
-def writefile(input_data, output, keepfile=False):
+def writefile(input_data, output):
 
     with open(output, "w") as f:
         json.dump(input_data, f, indent=2)
+
+
+input_data_template = {
+    "SimulationType": "MonteCarlo",
+    "NumberOfCycles": 50000,
+    "NumberOfInitializationCycles": 5000,
+    "PrintEvery": 1000,
+
+    "Systems": [
+        {
+            "Type": "Framework",
+            "Name": "NameOfFramework",                     # e.g. "MFI_SI"
+            "NumberOfUnitCells": [2, 2, 2],
+            "ExternalTemperature": 300.0,
+            "ExternalPressure": 1e5,
+            "ChargeMethod": "None",
+            "ComputeDensityGrid": True,
+            "SampleDensityGridEvery": 10,
+            "WriteDensityGridEvery": 50000,
+            "DensityGridSize": [128,128,128]
+        }
+    ],
+
+    "Components": [
+        {
+            "Name": "methane",
+            "FugacityCoefficient": 1.0,
+            "IdealGasRosenbluthWeight": 1.0,
+            "TranslationProbability": 0.5,
+            "ReinsertionProbability": 0.5,
+            "SwapProbability": 1.0,
+            "WidomProbability": 1.0,
+            "CreateNumberofMolecules": 0
+        }
+    ]
+}
+
+force_field_template = {
+    "PseudoAtoms" :
+    [
+        {
+            "name" : "O",
+            "framework" : True,
+            "print_to_output" : True,
+            "element" : "O",
+            "print_as" : "O",
+            "mass" : 15.9994,
+            "charge" : -1.025,
+            "source" : "P. Bai, M. Tsapatsis, J. I. Siepmann, J. Phys. Chem. C 2013, 117, 24375-24387"
+        },
+        {
+            "name" : "Si",
+            "framework" : True,
+            "print_to_output" : True,
+            "element" : "Al",
+            "print_as" : "Al",
+            "mass" : 28.0855,
+            "charge" :  2.05,
+            "source" : "P. Bai, M. Tsapatsis, J. I. Siepmann, J. Phys. Chem. C 2013, 117, 24375-24387"
+        },
+        {
+            "name" : "CH4",
+            "framework" : False,
+            "print_to_output" : True,
+            "element" : "C",
+            "print_as" : "C",
+            "mass" : 16.04246,
+            "charge" :  0.0,
+            "source" : "M. G. Martin et al., J. Chem. Phys. 2001, 114, 7174-7181"
+        }
+    ],
+    "SelfInteractions" : 
+    [
+        {
+            "name" : "O",
+            "type" : "lennard-jones",    
+            "parameters" : [53.0, 3.30],
+            "source" : "P. Bai, M. Tsapatsis, J. I. Siepmann, J. Phys. Chem. C 2013, 117, 24375-24387"
+        },
+        {
+            "name" : "Si",
+            "type" : "lennard-jones",    
+            "parameters" : [22.0, 2.30],
+            "source" : "P. Bai, M. Tsapatsis, J. I. Siepmann, J. Phys. Chem. C 2013, 117, 24375-24387"
+        },
+        {
+            "name" : "CH4",
+            "type" : "lennard-jones",    
+            "parameters" : [158.5, 3.72],
+            "source" : "M. G. Martin et al., J. Chem. Phys. 2001, 114, 7174-7181."
+        }
+    ],
+    "MixingRule" : "Lorentz-Berthelot",
+    "TruncationMethod" : "shifted",
+    "TailCorrections" : False
+}
+
+
+methane_template = {
+    "CriticalTemperature" : 190.564,
+    "CriticalPressure" : 4599200.0,
+    "AcentricFactor" : 0.01142,
+    "Type" : "rigid",
+    "pseudoAtoms" : 
+        [
+            ["CH4",[0.0, 0.0, 1.0]]
+        ]
+}
+
+runner = "import raspalib\n\nmc = raspalib.MonteCarlo(inputReader=raspalib.InputReader())\nmc.run()"
+
+def build_input_data(framework, blocks=None):
+    input_data = copy.deepcopy(input_data_template)
+
+    input_data["Systems"][0]["Name"] = framework
+
+    if blocks is not None:
+        input_data["Components"][0]["BlockingPockets"] = blocks
+    
+    return input_data
+
+def clean_cif_file(cif_file):
+    with open(cif_file, "r+") as f:
+        text = f.read()
+        text = re.sub(r'\bT(\d+)\b', r'Si\1', text)
+        f.seek(0)
+        f.write(text)
+        f.truncate()
 
 # Loop through everything
 def main():
     thisfile = os.path.realpath(__file__)
     directoryplace = os.path.join(os.path.dirname(thisfile))
     os.chdir(directoryplace)
-
-    cssr_folder = "cssr_files"
-    output_folder = "outputtemp_files"
     global networkloc 
     networkloc = "zeo++/zeo++-0.3/network"
-    os.makedirs(output_folder, exist_ok=True)
-    framework = "MOR"
-    probe_radius = "1.9"
-    cssr_file = os.path.join(cssr_folder, framework + ".cssr")
-    output =  os.path.join(output_folder, "simulation.json." + framework) 
+    cssr_folder = "cssr_files"
+    cif_folder = "cif_files"
 
-    numunitcells = [2,2,2]
-    exttemp = 300
-    extpress = 1e5
-    chargemethod = "None"
-    compdensitygrid = True
-    sampledensitygrid = 10
-    writedensitygridper = 50000
-    densitygridsize = [128,128,128]
 
-    component = "methane"
-    fuga = 1.0
-    rosenweight = 1.0
-    transprob = 0.5
-    reinprob = 0.5
-    swapprob = 1.0
-    widomprob = 1.0
-    createnummol = 0
-    blocks = blockpockets("1.9", cssr_file)
+    for filename in os.listdir(cssr_folder):
+        if not filename.lower().endswith(".cssr"):
+            continue
 
-    input_data = {
-        "SimulationType": "MonteCarlo",
-        "NumberOfCycles": 50000,
-        "NumberOfInitializationCycles": 5000,
-        "PrintEvery": 1000,
+        cssr_file = os.path.join(cssr_folder, filename)
+        framework = filename.replace(".cssr", "")
+        cif_file = os.path.join(cif_folder, framework + ".cif")
+        print("Making raspa folder for", framework)
+        output_folder = framework + "_raspabucket"
 
-        "Systems": [
-            {
-                "Type": "Framework",
-                "Name": framework,                     # e.g. "MFI_SI"
-                "NumberOfUnitCells": numunitcells,  # e.g. [2, 2, 2]
-                "ExternalTemperature": exttemp, # e.g. 300.0
-                "ExternalPressure": extpress,       # e.g. 1e5
-                "ChargeMethod": chargemethod,               # e.g. "None"
-                "ComputeDensityGrid": compdensitygrid,  # True / False
-                "SampleDensityGridEvery": sampledensitygrid,
-                "WriteDensityGridEvery": writedensitygridper,
-                "DensityGridSize": densitygridsize         # e.g. [128,128,128]
-            }
-        ],
+        os.makedirs(output_folder, exist_ok=True)
+        # Methane kinetic diamter is 3.8 A
+        probe_radius = "1.9"
+        output_sim =  os.path.join(output_folder, "simulation.json") 
+        output_cif = os.path.join(output_folder, framework + ".cif")
+        output_atom = os.path.join(output_folder, "methane.json")
+        output_forcefield = os.path.join(output_folder, "force_field.json")
+        output_runfile = os.path.join(output_folder, "from_json.py")
 
-        "Components": [
-            {
-                "Name": component,                     # e.g. "methane"
-                "FugacityCoefficient": fuga,
-                "IdealGasRosenbluthWeight": rosenweight,
-                "TranslationProbability": transprob,
-                "ReinsertionProbability": reinprob,
-                "SwapProbability": swapprob,
-                "WidomProbability": widomprob,
-                "CreateNumberofMolecules": createnummol
-            }
-        ]
-    }
-    if blocks is not None:
-        input_data["Components"][0]["BlockingPockets"] = blocks
+        blocks = blockpockets(probe_radius, cssr_file)
+        input_data = build_input_data(framework, blocks)
+        force_field = copy.deepcopy(force_field_template)
+        atom = copy.deepcopy(methane_template)
 
-    writefile(input_data, output)
+        writefile(input_data, output_sim)
+        writefile(force_field, output_forcefield)
+        writefile(atom, output_atom)
+        shutil.copy(cif_file, output_cif)
+        clean_cif_file(output_cif)
+        with open(output_runfile, "w") as f:
+            f.write(runner) 
 
 
 if __name__ == "__main__":
