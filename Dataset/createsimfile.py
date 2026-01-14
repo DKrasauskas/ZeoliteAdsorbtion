@@ -49,7 +49,7 @@ input_data_template = {
             "Name": "NameOfFramework",                     # e.g. "MFI_SI"
             "NumberOfUnitCells": [2, 2, 2],
             "ExternalTemperature": 300.0,
-            "ExternalPressure": 1e5,
+            "ExternalPressure": 1e11,
             "ChargeMethod": "None",
             "ComputeDensityGrid": True,
             "SampleDensityGridEvery": 10,
@@ -144,7 +144,6 @@ methane_template = {
         ]
 }
 
-runner = "import raspalib\n\nmc = raspalib.MonteCarlo(inputReader=raspalib.InputReader())\nmc.run()"
 
 def build_input_data(framework, blocks=None):
     input_data = copy.deepcopy(input_data_template)
@@ -192,7 +191,6 @@ def main():
         output_cif = os.path.join(output_folder, framework + ".cif")
         output_atom = os.path.join(output_folder, "methane.json")
         output_forcefield = os.path.join(output_folder, "force_field.json")
-        output_runfile = os.path.join(output_folder, "from_json.py")
 
         blocks = blockpockets(probe_radius, cssr_file)
         input_data = build_input_data(framework, blocks)
@@ -204,8 +202,6 @@ def main():
         writefile(atom, output_atom)
         shutil.copy(cif_file, output_cif)
         clean_cif_file(output_cif)
-        with open(output_runfile, "w") as f:
-            f.write(runner) 
 
 
 if __name__ == "__main__":
