@@ -89,8 +89,8 @@ force_field_template = {
             "name" : "Si",
             "framework" : True,
             "print_to_output" : True,
-            "element" : "Al",
-            "print_as" : "Al",
+            "element" : "Si",
+            "print_as" : "Si",
             "mass" : 28.0855,
             "charge" :  2.05,
             "source" : "P. Bai, M. Tsapatsis, J. I. Siepmann, J. Phys. Chem. C 2013, 117, 24375-24387"
