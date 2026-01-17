@@ -4,6 +4,7 @@ import re
 import json
 import copy
 import shutil
+import math
 
 
 # Run zeo++ and create .block file
@@ -140,16 +141,16 @@ methane_template = {
     "Type" : "rigid",
     "pseudoAtoms" : 
         [
-            ["CH4",[0.0, 0.0, 1.0]]
+            ["CH4",[0.0, 0.0, 0.0]]
         ]
 }
 
 
-def build_input_data(framework, pressure, blocks=None):
+def build_input_data(framework, unitcells, blocks=None):
     input_data = copy.deepcopy(input_data_template)
 
     input_data["Systems"][0]["Name"] = framework
-    input_data["Systems"][0]["ExternalPressure"] = pressure
+    input_data["Systems"][0]["NumberOfUnitCells"] = unitcells
     if blocks is not None:
         input_data["Components"][0]["BlockingPockets"] = blocks
     
@@ -163,10 +164,30 @@ def clean_cif_file(cif_file):
         f.write(text)
         f.truncate()
 
-def determineunitcells(cif_file):
+
+def determineunitcells(cif_file: str, min_box_length: float = 24.0):
     with open(cif_file, "r") as f:
         text = f.read()
-        
+
+    def _grab_cell(param: str) -> float:
+        m = re.search(rf"^{param}\s+([0-9]*\.?[0-9]+(?:\([0-9]+\))?)\s*$",
+                      text, flags=re.MULTILINE)
+        if not m:
+            raise ValueError(f"Could not find {param} in {cif_file}")
+        raw = m.group(1)
+        raw = re.sub(r"\([0-9]+\)", "", raw)
+        return float(raw)
+
+    a = _grab_cell(r"_cell_length_a")
+    b = _grab_cell(r"_cell_length_b")
+    c = _grab_cell(r"_cell_length_c")
+
+    na = max(1, math.floor(min_box_length / a) + 1)
+    nb = max(1, math.floor(min_box_length / b) + 1)
+    nc = max(1, math.floor(min_box_length / c) + 1)
+
+    return [na, nb, nc]
+
 
 # Loop through everything
 def main():
@@ -190,6 +211,8 @@ def main():
         # Methane kinetic diamter is 3.8 A
         probe_radius = "1.9" 
         blocks = blockpockets(probe_radius, cssr_file)
+        unitcells = determineunitcells(cif_file)
+        input_data = build_input_data(framework, unitcells, blocks)
         
         for pressure in pressures:
             print("Making raspa folder for", framework, pressure, "Pa")
@@ -204,7 +227,7 @@ def main():
             if os.path.isfile(output_sim) and os.path.isfile(output_cif) and os.path.isfile(output_atom) and os.path.isfile(output_forcefield):
                 continue
 
-            input_data = build_input_data(framework, pressure, blocks)
+            input_data["Systems"][0]["ExternalPressure"] = pressure
             force_field = copy.deepcopy(force_field_template)
             atom = copy.deepcopy(methane_template)
 
