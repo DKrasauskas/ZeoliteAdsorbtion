@@ -14,9 +14,11 @@ for filename in os.listdir(directoryplace):
 
 print(frmwkfolders)
 for frmwk in frmwkfolders:
+    os.chdir(directoryplace)
     os.chdir(frmwk)
     # print(os.getcwd())
     print("Running sim for " + frmwk[:-12])
+    # if frmwk[:-12][:3] != "FER":
+    #     continue
     mc = raspalib.MonteCarlo(inputReader=raspalib.InputReader())
     mc.run()
-    os.chdir(directoryplace)

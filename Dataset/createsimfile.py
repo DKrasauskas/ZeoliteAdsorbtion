@@ -130,7 +130,12 @@ force_field_template = {
     ],
     "MixingRule" : "Lorentz-Berthelot",
     "TruncationMethod" : "shifted",
-    "TailCorrections" : False
+    "TailCorrections" : False,
+    "UseInterpolationGrids" : ["CH4"],
+    "SpacingVDWGrid" : 0.15,
+    "SpacingCoulombGrid" : 0.15,
+    "NumberOfGridTestPoints" : 100000,
+    "InterpolationScheme" : 3
 }
 
 
@@ -199,6 +204,8 @@ def main():
     cssr_folder = "cssr_files"
     cif_folder = "cif_files"
     pressures = ["1e11", "1e12", "1e13"]
+    sims_folder = "simulation_files"
+    os.makedirs(sims_folder, exist_ok=True)
 
     for filename in os.listdir(cssr_folder):
         if not filename.lower().endswith(".cssr"):
@@ -208,6 +215,7 @@ def main():
         framework = filename.replace(".cssr", "")
         cif_file = os.path.join(cif_folder, framework + ".cif")
 
+        print("Loading data for", framework)
         # Methane kinetic diamter is 3.8 A
         probe_radius = "1.9" 
         blocks = blockpockets(probe_radius, cssr_file)
@@ -217,6 +225,7 @@ def main():
         for pressure in pressures:
             print("Making raspa folder for", framework, pressure, "Pa")
             output_folder = framework + "_" + pressure + "_raspabucket"
+            output_folder = os.path.join(sims_folder, output_folder)
 
             os.makedirs(output_folder, exist_ok=True)
             output_sim =  os.path.join(output_folder, "simulation.json") 
@@ -227,7 +236,7 @@ def main():
             if os.path.isfile(output_sim) and os.path.isfile(output_cif) and os.path.isfile(output_atom) and os.path.isfile(output_forcefield):
                 continue
 
-            input_data["Systems"][0]["ExternalPressure"] = pressure
+            input_data["Systems"][0]["ExternalPressure"] = int(float(pressure))
             force_field = copy.deepcopy(force_field_template)
             atom = copy.deepcopy(methane_template)
 
