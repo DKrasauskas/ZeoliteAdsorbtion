@@ -89,8 +89,8 @@ force_field_template = {
             "name" : "Si",
             "framework" : True,
             "print_to_output" : True,
-            "element" : "Al",
-            "print_as" : "Al",
+            "element" : "Si",
+            "print_as" : "Si",
             "mass" : 28.0855,
             "charge" :  2.05,
             "source" : "P. Bai, M. Tsapatsis, J. I. Siepmann, J. Phys. Chem. C 2013, 117, 24375-24387"
@@ -145,11 +145,11 @@ methane_template = {
 }
 
 
-def build_input_data(framework, blocks=None):
+def build_input_data(framework, pressure, blocks=None):
     input_data = copy.deepcopy(input_data_template)
 
     input_data["Systems"][0]["Name"] = framework
-
+    input_data["Systems"][0]["ExternalPressure"] = pressure
     if blocks is not None:
         input_data["Components"][0]["BlockingPockets"] = blocks
     
@@ -163,6 +163,11 @@ def clean_cif_file(cif_file):
         f.write(text)
         f.truncate()
 
+def determineunitcells(cif_file):
+    with open(cif_file, "r") as f:
+        text = f.read()
+        
+
 # Loop through everything
 def main():
     thisfile = os.path.realpath(__file__)
@@ -172,7 +177,7 @@ def main():
     networkloc = "zeo++/zeo++-0.3/network"
     cssr_folder = "cssr_files"
     cif_folder = "cif_files"
-
+    pressures = ["1e11", "1e12", "1e13"]
 
     for filename in os.listdir(cssr_folder):
         if not filename.lower().endswith(".cssr"):
@@ -181,27 +186,33 @@ def main():
         cssr_file = os.path.join(cssr_folder, filename)
         framework = filename.replace(".cssr", "")
         cif_file = os.path.join(cif_folder, framework + ".cif")
-        print("Making raspa folder for", framework)
-        output_folder = framework + "_raspabucket"
 
-        os.makedirs(output_folder, exist_ok=True)
         # Methane kinetic diamter is 3.8 A
-        probe_radius = "1.9"
-        output_sim =  os.path.join(output_folder, "simulation.json") 
-        output_cif = os.path.join(output_folder, framework + ".cif")
-        output_atom = os.path.join(output_folder, "methane.json")
-        output_forcefield = os.path.join(output_folder, "force_field.json")
-
+        probe_radius = "1.9" 
         blocks = blockpockets(probe_radius, cssr_file)
-        input_data = build_input_data(framework, blocks)
-        force_field = copy.deepcopy(force_field_template)
-        atom = copy.deepcopy(methane_template)
+        
+        for pressure in pressures:
+            print("Making raspa folder for", framework, pressure, "Pa")
+            output_folder = framework + "_" + pressure + "_raspabucket"
 
-        writefile(input_data, output_sim)
-        writefile(force_field, output_forcefield)
-        writefile(atom, output_atom)
-        shutil.copy(cif_file, output_cif)
-        clean_cif_file(output_cif)
+            os.makedirs(output_folder, exist_ok=True)
+            output_sim =  os.path.join(output_folder, "simulation.json") 
+            output_cif = os.path.join(output_folder, framework + ".cif")
+            output_atom = os.path.join(output_folder, "methane.json")
+            output_forcefield = os.path.join(output_folder, "force_field.json")
+
+            if os.path.isfile(output_sim) and os.path.isfile(output_cif) and os.path.isfile(output_atom) and os.path.isfile(output_forcefield):
+                continue
+
+            input_data = build_input_data(framework, pressure, blocks)
+            force_field = copy.deepcopy(force_field_template)
+            atom = copy.deepcopy(methane_template)
+
+            shutil.copy(cif_file, output_cif)
+            clean_cif_file(output_cif)
+            writefile(input_data, output_sim)
+            writefile(force_field, output_forcefield)
+            writefile(atom, output_atom)
 
 
 if __name__ == "__main__":
