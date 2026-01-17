@@ -4,6 +4,7 @@ import re
 import json
 import copy
 import shutil
+import math
 
 
 # Run zeo++ and create .block file
@@ -163,13 +164,38 @@ def clean_cif_file(cif_file):
         f.write(text)
         f.truncate()
 
+
+def determineunitcells(cif_file: str, min_box_length: float = 24.0):
+    with open(cif_file, "r") as f:
+        text = f.read()
+
+    def _grab_cell(param: str) -> float:
+        m = re.search(rf"^{param}\s+([0-9]*\.?[0-9]+(?:\([0-9]+\))?)\s*$",
+                      text, flags=re.MULTILINE)
+        if not m:
+            raise ValueError(f"Could not find {param} in {cif_file}")
+        raw = m.group(1)
+        raw = re.sub(r"\([0-9]+\)", "", raw)
+        return float(raw)
+
+    a = _grab_cell(r"_cell_length_a")
+    b = _grab_cell(r"_cell_length_b")
+    c = _grab_cell(r"_cell_length_c")
+
+    na = max(1, math.floor(min_box_length / a) + 1)
+    nb = max(1, math.floor(min_box_length / b) + 1)
+    nc = max(1, math.floor(min_box_length / c) + 1)
+
+    return [na, nb, nc]
+
+
 # Loop through everything
 def main():
     thisfile = os.path.realpath(__file__)
     directoryplace = os.path.join(os.path.dirname(thisfile))
     os.chdir(directoryplace)
     global networkloc 
-    networkloc = "zeo++/zeo++-0.3/network"
+    networkloc = "/home/tinta/zeo++-0.3/network"
     cssr_folder = "cssr_files"
     cif_folder = "cif_files"
 
@@ -196,7 +222,9 @@ def main():
         input_data = build_input_data(framework, blocks)
         force_field = copy.deepcopy(force_field_template)
         atom = copy.deepcopy(methane_template)
-
+        unitcells = determineunitcells(cif_file)
+        input_data["Systems"][0]["NumberOfUnitCells"] = unitcells
+        
         writefile(input_data, output_sim)
         writefile(force_field, output_forcefield)
         writefile(atom, output_atom)
