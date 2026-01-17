@@ -140,7 +140,7 @@ methane_template = {
     "Type" : "rigid",
     "pseudoAtoms" : 
         [
-            ["CH4",[0.0, 0.0, 1.0]]
+            ["CH4",[0.0, 0.0, 0.0]]
         ]
 }
 
