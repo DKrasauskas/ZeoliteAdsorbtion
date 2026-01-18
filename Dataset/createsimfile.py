@@ -193,6 +193,21 @@ def determineunitcells(cif_file: str, min_box_length: float = 24.0):
 
     return [na, nb, nc]
 
+def filtering(desc_file):
+    with open(desc_file, "r") as f:
+        for i, line in enumerate(f):
+            if i != 6:
+                continue
+            else:
+                largestchannel = float(line)
+    
+    if largestchannel > 3.8:
+        methane_fits = True
+    else:
+        methane_fits = False
+
+    return methane_fits
+        
 
 # Loop through everything
 def main():
@@ -203,7 +218,8 @@ def main():
     networkloc = "zeo++/zeo++-0.3/network"
     cssr_folder = "cssr_files"
     cif_folder = "cif_files"
-    pressures = ["1e11", "1e12", "1e13"]
+    desc_folder = "desc_files"
+    pressures = ["1e9", "1e10", "1e11"]
     sims_folder = "simulation_files"
     os.makedirs(sims_folder, exist_ok=True)
 
@@ -214,14 +230,18 @@ def main():
         cssr_file = os.path.join(cssr_folder, filename)
         framework = filename.replace(".cssr", "")
         cif_file = os.path.join(cif_folder, framework + ".cif")
-
+        desc_file = os.path.join(desc_folder, framework + "_desc.txt")
         print("Loading data for", framework)
         # Methane kinetic diamter is 3.8 A
-        probe_radius = "1.9" 
-        blocks = blockpockets(probe_radius, cssr_file)
-        unitcells = determineunitcells(cif_file)
-        input_data = build_input_data(framework, unitcells, blocks)
-        
+        probe_radius = "1.9"
+
+        if not filtering(desc_file):
+            print("Methane will not fit in any channel")
+            continue
+
+        blocked = False
+        unitcelled = False
+
         for pressure in pressures:
             print("Making raspa folder for", framework, pressure, "Pa")
             output_folder = framework + "_" + pressure + "_raspabucket"
@@ -234,8 +254,17 @@ def main():
             output_forcefield = os.path.join(output_folder, "force_field.json")
 
             if os.path.isfile(output_sim) and os.path.isfile(output_cif) and os.path.isfile(output_atom) and os.path.isfile(output_forcefield):
+                print("Files already exist.")
                 continue
 
+            if not blocked:
+                blocks = blockpockets(probe_radius, cssr_file)
+                blocked = True
+            if not unitcelled:
+                unitcells = determineunitcells(cif_file)
+                unitcelled = True
+            input_data = build_input_data(framework, unitcells, blocks)
+            
             input_data["Systems"][0]["ExternalPressure"] = int(float(pressure))
             force_field = copy.deepcopy(force_field_template)
             atom = copy.deepcopy(methane_template)

@@ -163,7 +163,7 @@ def main():
     desc_folder = "desc_files"
     os.makedirs(desc_folder, exist_ok=True)
     #https://pubs.acs.org/doi/pdf/10.1021/acs.langmuir.7b01682 1.32 A for helium radius
-    probe_radius = "1.2"
+    probe_radius = "1.3"
     
     for filename in os.listdir(cssr_folder):
         if filename.lower().endswith(".cssr"):
