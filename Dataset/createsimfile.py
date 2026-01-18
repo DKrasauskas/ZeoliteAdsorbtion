@@ -5,7 +5,7 @@ import json
 import copy
 import shutil
 import math
-
+import csv
 
 # Run zeo++ and create .block file
 def blockpockets(probe_radius, cssr_file, keepfile=False):
@@ -193,21 +193,20 @@ def determineunitcells(cif_file: str, min_box_length: float = 24.0):
 
     return [na, nb, nc]
 
-def filtering(desc_file):
+def filtering(framework, desc_file = "framework_descriptors.csv"):
     with open(desc_file, "r") as f:
-        for i, line in enumerate(f):
-            if i != 6:
-                continue
-            else:
-                largestchannel = float(line)
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row["framework"] == framework:
+                try:
+                    largest_free_sphere = float(row["largest_free_sphere_A"])
+                    return largest_free_sphere > 3.8
+                except (ValueError, KeyError):
+                    print(f"Warning: Could not read largest free sphere for {framework}")
+                    return False
     
-    if largestchannel > 3.8:
-        methane_fits = True
-    else:
-        methane_fits = False
-
-    return methane_fits
-        
+    print(f"Warning: {framework} not found in {desc_file}")
+    return False
 
 # Loop through everything
 def main():
@@ -218,7 +217,6 @@ def main():
     networkloc = "zeo++/zeo++-0.3/network"
     cssr_folder = "cssr_files"
     cif_folder = "cif_files"
-    desc_folder = "desc_files"
     pressures = ["1e9", "1e10", "1e11"]
     sims_folder = "simulation_files"
     os.makedirs(sims_folder, exist_ok=True)
@@ -230,12 +228,11 @@ def main():
         cssr_file = os.path.join(cssr_folder, filename)
         framework = filename.replace(".cssr", "")
         cif_file = os.path.join(cif_folder, framework + ".cif")
-        desc_file = os.path.join(desc_folder, framework + "_desc.txt")
         print("Loading data for", framework)
         # Methane kinetic diamter is 3.8 A
         probe_radius = "1.9"
 
-        if not filtering(desc_file):
+        if not filtering(framework):
             print("Methane will not fit in any channel")
             continue
 
