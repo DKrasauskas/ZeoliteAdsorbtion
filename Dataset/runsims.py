@@ -18,7 +18,7 @@ for frmwk in frmwkfolders:
     os.chdir(sims_folder)
     os.chdir(frmwk)
     # print(os.getcwd())
-    if frmwk[:-12][:3] != "MOR":
+    if frmwk[:-12] != "MOR_1e9":
         continue
     print("Running sim for " + frmwk[:-12])
     mc = raspalib.MonteCarlo(inputReader=raspalib.InputReader())
