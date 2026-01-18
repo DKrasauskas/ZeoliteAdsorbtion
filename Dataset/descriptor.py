@@ -1,6 +1,7 @@
 import os
 import subprocess
 import re
+import csv
 
 def areaanddensity(probe_radius, cssr_file, keepfile=False):
     global networkloc
@@ -135,7 +136,11 @@ def psd(probe_radius, cssr_file, keepfile=False):
     for i, val in enumerate(size):
         s += val * freq[i]
 
-    avg = s/n
+    try:
+        avg = s/n
+    except:
+        print("n may be zero:", n)
+        avg = 0
     for i, val in enumerate(size):
         ses += freq[i] * (val - avg)**2
 
@@ -160,35 +165,61 @@ def main():
     global networkloc 
     networkloc = "zeo++/zeo++-0.3/network"
     cssr_folder = "cssr_files"
-    desc_folder = "desc_files"
-    os.makedirs(desc_folder, exist_ok=True)
-    #https://pubs.acs.org/doi/pdf/10.1021/acs.langmuir.7b01682 1.32 A for helium radius
-    probe_radius = "1.2"
+    desc_csv = "framework_descriptors.csv"
     
+    #https://pubs.acs.org/doi/pdf/10.1021/acs.langmuir.7b01682 1.32 A for helium radius
+    probe_radius = "1.9"
+    
+    header = [
+        'framework',
+        'ASA_m2_g',
+        'VSA_m2_cm3', 
+        'density_g_cm3',
+        'void_fraction',
+        'accessible_volume_fraction',
+        'largest_included_sphere_A',
+        'largest_free_sphere_A',
+        'largest_included_on_path_A',
+        'dominant_pore_size_A',
+        'pore_size_std_dev_A'
+    ]
+
+    results = []
+
     for filename in os.listdir(cssr_folder):
         if filename.lower().endswith(".cssr"):
             cssr_file = os.path.join(cssr_folder, filename)
             framework = filename.replace(".cssr", "")
-            print("Making descriptor file for", framework)
+            print("Descriptors for", framework)
+            row = {'framework': framework}
+            
+            asa, vsa, density = areaanddensity(probe_radius, cssr_file)
+            row['ASA_m2_g'] = asa
+            row['VSA_m2_cm3'] = vsa
+            row['density_g_cm3'] = density
+            
+            row['void_fraction'] = voidfraction(cssr_file)
+            row['accessible_volume_fraction'] = poav(probe_radius, cssr_file)
+            
+            di, df, diondf = diameters(cssr_file)
+            row['largest_included_sphere_A'] = di
+            row['largest_free_sphere_A'] = df
+            row['largest_included_on_path_A'] = diondf
+            
+            dps, pssd = psd(probe_radius, cssr_file)
+            row['dominant_pore_size_A'] = dps
+            row['pore_size_std_dev_A'] = pssd
 
-            descriptors = []
-            aend = areaanddensity(probe_radius, cssr_file)
-            for i in aend:
-               descriptors.append(str(i)) 
-            vf = voidfraction(cssr_file)
-            descriptors.append(str(vf))
-            av = poav(probe_radius, cssr_file)
-            descriptors.append(str(av))
-            dias = diameters(cssr_file)
-            for i in dias:
-                descriptors.append(str(i))
-            avgnstd = psd(probe_radius, cssr_file)
-            for i in avgnstd:
-                descriptors.append(str(i))
-
-            desc_file =  os.path.join(desc_folder, framework + "_desc.txt") 
-            with open(desc_file, "w") as f:
-                f.write("\n".join(descriptors))
+            results.append(row)
+    
+    with open(desc_csv, "w", newline="") as f:
+        writer = csv.DictWriter(f,fieldnames=header)
+        writer.writeheader()
+        writer.writerows(results)
+    
+    print(f"\n{'='*60}")
+    print(f"Created {desc_csv} with {len(results)} frameworks")
+    print(f"{'='*60}")
 
 
 
