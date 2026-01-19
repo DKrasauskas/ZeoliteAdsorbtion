@@ -55,7 +55,7 @@ def main():
     dataset_dir = os.path.dirname(thisfile)
     os.chdir(dataset_dir)
     
-    simulation_dir = "simulation_files"
+    simulation_dir = "simulation_files_archaic"
     descriptor_csv = "framework_descriptors.csv"
     output_csv = "adsorption_results.csv"
     
