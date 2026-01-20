@@ -68,10 +68,10 @@ def main():
                                             current_folder_excludes = [n.strip() for n in exclude_match.group(1).split(',')]
                                         break
                         
-                        # Failsafe: if node is already excluded, skip this job (it's been fixed and is running)
+                        # Failsafe: if node is already excluded, skip this job (it's pending/queued)
                         if node_name in current_folder_excludes:
                             already_fixed.append(folder)
-                            print(f"⊘ {folder}: AVX failure on {node_name} (already excluded - likely running)")
+                            print(f"⊘ {folder}: AVX failure on {node_name} (already excluded - pending in queue)")
                         else:
                             failed_jobs.append(folder)
                             bad_nodes.add(node_name)
@@ -89,7 +89,7 @@ def main():
         if already_fixed:
             print(f"\n{'='*60}")
             print(f"No new AVX failures to fix!")
-            print(f"Found {len(already_fixed)} jobs already fixed (currently running/completed)")
+            print(f"Found {len(already_fixed)} jobs already fixed (pending in queue)")
             print(f"{'='*60}")
         else:
             print("No AVX failures found!")
