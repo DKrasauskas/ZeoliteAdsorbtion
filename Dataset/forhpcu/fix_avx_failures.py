@@ -27,6 +27,7 @@ def main():
     
     failed_jobs = []
     bad_nodes = set()
+    already_fixed = []
     
     # Check each folder for AVX failures
     for folder in sim_folders:
@@ -45,8 +46,6 @@ def main():
                 
                 # Check for AVX failure message
                 if "No suitable AVX instruction set found" in content:
-                    failed_jobs.append(folder)
-                    
                     # Extract node name (format: SLURMD_NODENAME or similar)
                     node_match = re.search(r'node\s+(\S+)', content)
                     if not node_match:
@@ -55,9 +54,30 @@ def main():
                     
                     if node_match:
                         node_name = node_match.group(1).rstrip(',.')
-                        bad_nodes.add(node_name)
-                        print(f"✗ {folder}: AVX failure on node {node_name}")
+                        
+                        # Check if this node is already in the exclude list for this folder
+                        submit_script = os.path.join(folder_path, "submit.sh")
+                        current_folder_excludes = []
+                        
+                        if os.path.exists(submit_script):
+                            with open(submit_script, 'r') as sf:
+                                for line in sf:
+                                    if '#SBATCH --exclude=' in line:
+                                        exclude_match = re.search(r'#SBATCH --exclude=(.+)', line)
+                                        if exclude_match:
+                                            current_folder_excludes = [n.strip() for n in exclude_match.group(1).split(',')]
+                                        break
+                        
+                        # Failsafe: if node is already excluded, skip this job (it's been fixed and is running)
+                        if node_name in current_folder_excludes:
+                            already_fixed.append(folder)
+                            print(f"⊘ {folder}: AVX failure on {node_name} (already excluded - likely running)")
+                        else:
+                            failed_jobs.append(folder)
+                            bad_nodes.add(node_name)
+                            print(f"✗ {folder}: AVX failure on node {node_name}")
                     else:
+                        failed_jobs.append(folder)
                         print(f"✗ {folder}: AVX failure (node not identified)")
                     
                     break  # Only need to find one failure per folder
@@ -66,11 +86,19 @@ def main():
                 continue
     
     if not failed_jobs:
-        print("No AVX failures found!")
+        if already_fixed:
+            print(f"\n{'='*60}")
+            print(f"No new AVX failures to fix!")
+            print(f"Found {len(already_fixed)} jobs already fixed (currently running/completed)")
+            print(f"{'='*60}")
+        else:
+            print("No AVX failures found!")
         return
     
     print(f"\n{'='*60}")
-    print(f"Found {len(failed_jobs)} failed jobs")
+    print(f"Found {len(failed_jobs)} failed jobs to fix")
+    if already_fixed:
+        print(f"Found {len(already_fixed)} jobs already fixed (skipped)")
     print(f"Bad nodes identified: {', '.join(sorted(bad_nodes))}")
     print(f"{'='*60}\n")
     
