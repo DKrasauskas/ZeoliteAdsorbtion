@@ -6,9 +6,15 @@ def read_largest_free_sphere(res_file):
     with open(res_file, "r") as f:
         text = f.read()
     
-    match = re.findall(r"([0-9][0-9.]+)", text)
-    # df is the second value (largest free sphere)
-    df = float(match[1]) if match and len(match) > 1 else None
+    # Split by whitespace and get the last 3 numbers
+    numbers = text.strip().split()
+    
+    # Second-to-last value is the largest free sphere
+    try:
+        df = float(numbers[-2]) if len(numbers) >= 2 else None
+    except (ValueError, IndexError):
+        df = None
+    
     return df
 
 def main():
@@ -84,10 +90,36 @@ def main():
             print(f"  ... and {len(missing_res)-10} more")
         return
     
-    print(f"\nGenerating descriptor jobs for {len(passed_frameworks)} frameworks that passed filtering...")
+    # Prioritize letter-named frameworks, then numeric
+    def sort_key(fw):
+        # Return (0, fw) for letter-named, (1, fw) for numeric
+        return (0, fw) if fw[0].isalpha() else (1, fw)
+    
+    passed_frameworks_sorted = sorted(passed_frameworks, key=sort_key)
+    
+    # Take first 6000, archive the rest
+    frameworks_to_process = passed_frameworks_sorted[:6000]
+    frameworks_to_archive = passed_frameworks_sorted[6000:]
+    
+    print(f"\nPrioritization (first 6000 frameworks):")
+    print(f"  Letter-named frameworks: {sum(1 for fw in frameworks_to_process if fw[0].isalpha())}")
+    print(f"  Numeric-named frameworks: {sum(1 for fw in frameworks_to_process if fw[0].isdigit())}")
+    
+    if frameworks_to_archive:
+        archive_file = "archived_frameworks.txt"
+        with open(archive_file, "w") as f:
+            f.write("# Frameworks that passed filtering but archived (beyond first 6000)\n")
+            f.write(f"# Total: {len(frameworks_to_archive)}\n")
+            f.write("# Format: framework_name\n\n")
+            for fw in frameworks_to_archive:
+                f.write(f"{fw}\n")
+        
+        print(f"\nArchived {len(frameworks_to_archive)} frameworks to {archive_file} (for later processing)")
+    
+    print(f"\nGenerating descriptor jobs for {len(frameworks_to_process)} frameworks...")
     
     # Create individual bash scripts for remaining descriptors
-    for framework in passed_frameworks:
+    for framework in frameworks_to_process:
         cssr_file = os.path.join(cssr_folder, f"{framework}.cssr")
         
         # Script for surface area and density
@@ -196,11 +228,12 @@ mv {cssr_folder}/{framework}.block {block_folder}/
         f.write(f"""#!/bin/bash
 # Master script to submit remaining descriptor jobs for filtered frameworks
 
-echo "Submitting {len(passed_frameworks)} frameworks x 5 descriptor types = {len(passed_frameworks)*5} jobs"
+echo "Submitting {len(frameworks_to_process)} frameworks x 5 descriptor types = {len(frameworks_to_process)*5} jobs"
 echo "(Diameter calculations already complete)"
+echo "(Processing first 6000 frameworks, prioritizing letter-named)"
 
 """)
-        for framework in passed_frameworks:
+        for framework in frameworks_to_process:
             f.write(f"sbatch {scripts_folder}/{framework}_sa.sh\n")
             f.write(f"sbatch {scripts_folder}/{framework}_vol.sh\n")
             f.write(f"sbatch {scripts_folder}/{framework}_volpo.sh\n")
@@ -212,7 +245,7 @@ echo "(Diameter calculations already complete)"
     
     os.chmod(master_script, 0o755)
     
-    print(f"\nCreated {len(passed_frameworks) * 5} job scripts in {scripts_folder}/")
+    print(f"\nCreated {len(frameworks_to_process) * 5} job scripts in {scripts_folder}/")
     print(f"Run './{master_script}' to submit remaining descriptor jobs")
     print(f"\nAfter all jobs complete, run descriptor_br.py to collect results")
 

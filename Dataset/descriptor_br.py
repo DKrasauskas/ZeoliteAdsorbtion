@@ -40,10 +40,16 @@ def read_res_file(res_file):
     with open(res_file, "r") as f:
         text = f.read()
     
-    match = re.findall(r"([0-9][0-9.]+)", text)
-    di = float(match[0]) if match and len(match) > 0 else None
-    df = float(match[1]) if match and len(match) > 1 else None
-    diondf = float(match[2]) if match and len(match) > 2 else None
+    # Split by whitespace and get the last 3 numbers (the diameter values)
+    numbers = text.strip().split()
+    
+    # Last 3 values are: largest_included, largest_free, largest_included_on_path
+    try:
+        di = float(numbers[-3]) if len(numbers) >= 3 else None
+        df = float(numbers[-2]) if len(numbers) >= 2 else None
+        diondf = float(numbers[-1]) if len(numbers) >= 1 else None
+    except (ValueError, IndexError):
+        di, df, diondf = None, None, None
     
     return (di, df, diondf)
 
