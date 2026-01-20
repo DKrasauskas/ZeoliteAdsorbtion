@@ -30,6 +30,7 @@ def main():
     failed = 0
     
     for folder in sorted(sim_folders):
+        os.chdir(sim_folders)
         submit_script = os.path.join(folder, "submit.sh")
         
         if not os.path.exists(submit_script):
@@ -39,12 +40,12 @@ def main():
         
         # Change to the folder before submitting
         folder_path = os.path.join(sims_folder, folder)
-        
+        os.chdir(folder_path)
+
         try:
             # Submit the job
             result = subprocess.run(
-                ["sbatch", submit_script],
-                cwd=folder_path,
+                ["sbatch", "submit.sh"],
                 capture_output=True,
                 text=True,
                 check=True
