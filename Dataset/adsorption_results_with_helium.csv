@@ -1,5 +1,4 @@
 framework,pressure_Pa,ASA_m2_g,density_g_cm3,void_fraction,accessible_volume_fraction,helium_accessible_volume_fraction,largest_included_sphere_A,largest_free_sphere_A,largest_included_on_path_A,dominant_pore_size_A,pore_size_std_dev_A,adsorption_mol_kg,adsorption_error_mol_kg
-FER,1e11,163.992,1.75101,0.41772,0.13972,0.32258,5.42308,4.28927,5.14576,5.1,0.09622310975851832,2.574222,0.02733068
 GON,1e8,286.822,1.88704,0.37002,0.19432,0.20696,5.67216,4.87232,5.67216,5.6,0.0,2.177816,0.006764594
 GON,1e10,286.822,1.88704,0.37002,0.19432,0.20696,5.67216,4.87232,5.67216,5.6,0.0,2.590795,0.02531898
 GON,1e15,286.822,1.88704,0.37002,0.19432,0.20696,5.67216,4.87232,5.67216,5.6,0.0,3.194656,0.005801388
