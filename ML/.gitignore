@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 *.joblib
 models/
-*.csv
+# *.csv
 *.xlsx
 .venv/
 venv/
