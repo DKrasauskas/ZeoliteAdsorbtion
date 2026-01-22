@@ -51,11 +51,7 @@ input_data_template = {
             "NumberOfUnitCells": [2, 2, 2],
             "ExternalTemperature": 300.0,
             "ExternalPressure": 1e11,
-            "ChargeMethod": "None",
-            "ComputeDensityGrid": True,
-            "SampleDensityGridEvery": 10,
-            "WriteDensityGridEvery": 50000,
-            "DensityGridSize": [128,128,128]
+            "ChargeMethod": "None"
         }
     ],
 
@@ -217,7 +213,7 @@ def main():
     networkloc = "zeo++/zeo++-0.3/network"
     cssr_folder = "cssr_files"
     cif_folder = "cif_files"
-    pressures = ["1e9", "1e10", "1e11"]
+    pressures = ["1e8", "1e9", "1e10"]
     sims_folder = "simulation_files"
     os.makedirs(sims_folder, exist_ok=True)
 
