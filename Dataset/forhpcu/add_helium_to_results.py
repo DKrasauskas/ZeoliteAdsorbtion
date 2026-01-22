@@ -58,13 +58,13 @@ def main():
     print(f"Found {len(rows)} frameworks in {adsorption_csv}")
     
     # Insert unitcell_volume as 5th column (index 4)
-    # Insert helium_accessible_volume_fraction as 8th column (index 7)
+    # Insert helium_accessible_volume_fraction as 7th column (index 6)
     new_fieldnames = (
         original_fieldnames[:4] + 
         ['unitcell_volume'] + 
-        original_fieldnames[4:7] + 
+        original_fieldnames[4:6] + 
         ['helium_accessible_volume_fraction'] + 
-        original_fieldnames[7:]
+        original_fieldnames[6:]
     )
     
     # Add unitcell volume and helium accessible volume data
