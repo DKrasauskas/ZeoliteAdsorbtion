@@ -37,7 +37,12 @@ def main():
             print(f"✗ {folder}: No submit.sh found")
             skipped += 1
             continue
-        
+
+        if os.path.exists(os.path.join(folder, "output")):
+            print(f"{folder} output exists, check error files")
+            skipped += 1
+            continue
+
         # Change to the folder before submitting
         folder_path = os.path.join(sims_folder, folder)
         os.chdir(folder_path)
