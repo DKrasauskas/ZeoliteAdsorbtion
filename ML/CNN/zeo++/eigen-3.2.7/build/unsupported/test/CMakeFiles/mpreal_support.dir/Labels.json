@@ -1,0 +1,16 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/home/dominykas/Desktop/zeo++/eigen-3.2.7/unsupported/test/mpreal_support.cpp"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"BuildUnsupported"
+		],
+		"name" : "mpreal_support"
+	}
+}
